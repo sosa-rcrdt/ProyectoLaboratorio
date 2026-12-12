@@ -171,45 +171,32 @@
 <div class="dashboard-carousel-column">
 <div class="carousel-wrapper" id="mainCarousel">
   <div class="carousel-track" id="carouselTrack">
+    {% for imagen in imagenes_carrusel %}
     <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr1.JPG') }}" alt="Imagen 1">
+      <img src="{{ url_for('static', filename='uploads/carrusel/' ~ imagen) }}"
+           alt="Imagen {{ loop.index }}" style="object-fit: cover; object-position: center;">
     </div>
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr2.JPG') }}" alt="Imagen 2">
-    </div>
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr3.JPG') }}" alt="Imagen 3">
-    </div>
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr4.JPG') }}" alt="Imagen 4">
-    </div>
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr5.JPG') }}" alt="Imagen 5">
-    </div>
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr6.JPG') }}" alt="Imagen 6">
-    </div>
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr7.JPG') }}" alt="Imagen 7">
-    </div>
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='css/carr8.jpg') }}" alt="Imagen 8">
-    </div>
+    {% endfor %}
   </div>
 
-  <button class="carousel-btn prev" id="carouselPrev" aria-label="Anterior">&#8249;</button>
-  <button class="carousel-btn next" id="carouselNext" aria-label="Siguiente">&#8250;</button>
+  {% if imagenes_carrusel|length > 1 %}
+  <button type="button" class="carousel-btn prev" id="carouselPrev" aria-label="Anterior">&#8249;</button>
+  <button type="button" class="carousel-btn next" id="carouselNext" aria-label="Siguiente">&#8250;</button>
 
-  <div class="carousel-dots" id="carouselDots">
-    <button class="carousel-dot active" data-index="0" aria-label="Ir a imagen 1"></button>
-    <button class="carousel-dot" data-index="1" aria-label="Ir a imagen 2"></button>
-    <button class="carousel-dot" data-index="2" aria-label="Ir a imagen 3"></button>
-    <button class="carousel-dot" data-index="3" aria-label="Ir a imagen 4"></button>
-    <button class="carousel-dot" data-index="4" aria-label="Ir a imagen 5"></button>
-    <button class="carousel-dot" data-index="5" aria-label="Ir a imagen 6"></button>
-    <button class="carousel-dot" data-index="6" aria-label="Ir a imagen 7"></button>
-    <button class="carousel-dot" data-index="7" aria-label="Ir a imagen 8"></button>
+  <div class="carousel-dots" id="carouselDots" style="max-width: 90%; flex-wrap: wrap; justify-content: center;">
+    {% for imagen in imagenes_carrusel %}
+    <button type="button" class="carousel-dot{% if loop.first %} active{% endif %}"
+            data-index="{{ loop.index0 }}" aria-label="Ir a imagen {{ loop.index }}"></button>
+    {% endfor %}
   </div>
+  {% endif %}
+</div>
+
+<div style="display:flex; justify-content:flex-end; margin:-8px 0 20px;">
+    <button type="button" class="btn btn-secondary" id="abrirModalCarrusel">
+        <i class="material-symbols-rounded">photo_library</i>
+        Editar imágenes
+    </button>
 </div>
 
 <div class="card logo-caoyf-card" style="height: 180px; display: flex; align-items: center; justify-content: center; padding: 24px; margin-bottom: 0;">
@@ -295,6 +282,57 @@
     </div>
 </div>
 
+<div id="modalCarrusel" class="modal" role="dialog" aria-modal="true"
+     aria-labelledby="tituloModalCarrusel" style="display:none;">
+    <div class="modal-contenido" style="max-width:760px; max-height:90vh; overflow-y:auto;">
+        <button type="button" class="cerrar-modal" id="cerrarModalCarrusel"
+                aria-label="Cerrar" style="background:none; border:0;">&times;</button>
+        <h2 id="tituloModalCarrusel">Editar imágenes del carrusel</h2>
+        <p style="color:var(--text-muted); font-size:0.875rem; margin-bottom:16px;">
+            Conserva o quita las fotografías actuales y agrega nuevas en varios pasos.
+            Los cambios se aplican únicamente al guardar.
+        </p>
+        <form id="formCarrusel" action="{{ url_for('guardar_carrusel') }}" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="token_carrusel" value="{{ token_carrusel }}">
+            <input type="hidden" name="version_carrusel" value="{{ version_imagenes_carrusel }}">
+
+            <h3 style="color:var(--primary); font-size:1rem; margin-bottom:12px;">Imágenes actuales</h3>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px;">
+                {% for imagen in imagenes_carrusel %}
+                <div data-tarjeta-carrusel style="border:1px solid var(--border-color); border-radius:var(--radius-md); padding:10px; background:var(--surface); min-width:0;">
+                    <img src="{{ url_for('static', filename='uploads/carrusel/' ~ imagen) }}"
+                         alt="Imagen {{ loop.index }}" style="width:100%; height:100px; object-fit:contain; border-radius:var(--radius-md); background:var(--bg-color);">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:0.8rem; cursor:pointer; margin-top:8px;">
+                        <input type="checkbox" name="conservar_carrusel" value="{{ imagen }}" checked>
+                        Conservar imagen {{ loop.index }}
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="form-group" style="margin-top:24px;">
+                <label for="fotosCarrusel" class="form-label">Agregar fotos</label>
+                <input type="file" class="form-control" id="fotosCarrusel" name="fotos_carrusel"
+                       accept="image/jpeg,image/png,image/gif,image/webp" multiple
+                       data-max-archivos="{{ max_imagenes_carrusel }}"
+                       data-actuales="{{ imagenes_carrusel|length }}"
+                       data-preview="previewFotosCarrusel" data-tipo="foto" data-etiqueta-plural="fotos">
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">
+                    JPG, PNG, GIF o WEBP. Hasta 10 MB por imagen y {{ max_imagenes_carrusel }} imágenes en total.
+                </p>
+                <div id="previewFotosCarrusel" style="margin-top:10px;"></div>
+            </div>
+            <div id="errorCarrusel" class="campo-error" role="alert"></div>
+            <div style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap:12px; margin-top:24px; border-top:1px solid var(--border-color); padding-top:16px;">
+                <button type="button" class="btn btn-secondary" id="cancelarModalCarrusel">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="guardarModalCarrusel">
+                    <i class="material-symbols-rounded">save</i> Guardar cambios
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 {% if modo_edicion %}
 <div id="modalExportarRespaldo"
      class="modal"
@@ -306,7 +344,7 @@
 
         <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 8px; line-height: 1.5;">
             Estás a punto de generar una copia completa del sistema. El respaldo incluirá la base de datos
-            y los archivos cargados en fotos, PDFs de materiales y PDFs de facturas.
+            y los archivos cargados en fotos, PDFs de materiales, PDFs de facturas e imágenes del carrusel.
         </p>
 
         <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; margin-top: 18px; color: var(--text-muted); font-size: 0.85rem; line-height: 1.5;">
@@ -374,47 +412,6 @@
 
 
 
-<script>
-(function() {
-  var track  = document.getElementById('carouselTrack');
-  var dots   = document.querySelectorAll('#carouselDots .carousel-dot');
-  var prev   = document.getElementById('carouselPrev');
-  var next   = document.getElementById('carouselNext');
-  var total  = 8;
-  var current = 0;
-  var timer;
-
-  function goTo(idx) {
-    current = (idx + total) % total;
-    track.style.transform = 'translateX(-' + (current * 100) + '%)';
-    dots.forEach(function(d, i) {
-      d.classList.toggle('active', i === current);
-    });
-  }
-
-  function startAuto() {
-    timer = setInterval(function() { goTo(current + 1); }, 4000);
-  }
-
-  function stopAuto() { clearInterval(timer); }
-
-  prev.addEventListener('click', function() { stopAuto(); goTo(current - 1); startAuto(); });
-  next.addEventListener('click', function() { stopAuto(); goTo(current + 1); startAuto(); });
-
-  dots.forEach(function(d) {
-    d.addEventListener('click', function() {
-      stopAuto();
-      goTo(parseInt(this.getAttribute('data-index')));
-      startAuto();
-    });
-  });
-
-  var wrapper = document.getElementById('mainCarousel');
-  wrapper.addEventListener('mouseenter', stopAuto);
-  wrapper.addEventListener('mouseleave', startAuto);
-
-  startAuto();
-})();
-</script>
+<script src="{{ url_for('static', filename='js/carrusel.js') }}"></script>
 
 {% endblock %}

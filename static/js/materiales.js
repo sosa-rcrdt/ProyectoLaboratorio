@@ -37,6 +37,7 @@ function configurarCampoInventario() {
 function inicializarSelectoresArchivosMaterial() {
     inicializarSelectorArchivosMaterial("fotos");
     inicializarSelectorArchivosMaterial("pdfs");
+    inicializarSelectorArchivosMaterial("fotosCarrusel");
 }
 
 
@@ -51,6 +52,17 @@ function inicializarSelectorArchivosMaterial(inputId) {
     if (!preview) return;
 
     let archivosSeleccionados = [];
+
+    // El editor del carrusel puede cancelar todos los cambios pendientes.
+    input.addEventListener("reiniciar-selector", function () {
+        archivosSeleccionados = [];
+        actualizarInputConArchivosMaterial(input, archivosSeleccionados);
+        renderizarArchivosSeleccionadosMaterial(input, preview, archivosSeleccionados);
+    });
+
+    input.addEventListener("actualizar-selector", function () {
+        renderizarArchivosSeleccionadosMaterial(input, preview, archivosSeleccionados);
+    });
 
     input.addEventListener("change", function () {
         const nuevosArchivos = Array.from(input.files || []);
@@ -152,12 +164,15 @@ function renderizarArchivosSeleccionadosMaterial(input, preview, archivos) {
 
         if (tipo === "foto") {
             const img = document.createElement("img");
-            img.src = URL.createObjectURL(archivo);
+            const url = URL.createObjectURL(archivo);
+            img.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+            img.addEventListener("error", () => URL.revokeObjectURL(url), { once: true });
+            img.src = url;
             img.alt = archivo.name;
             img.style.width = "44px";
             img.style.height = "44px";
             img.style.borderRadius = "8px";
-            img.style.objectFit = "cover";
+            img.style.objectFit = input.id === "fotosCarrusel" ? "contain" : "cover";
             img.style.border = "1px solid var(--border-color)";
             info.appendChild(img);
         } else {

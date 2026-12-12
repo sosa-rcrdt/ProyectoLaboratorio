@@ -21,12 +21,35 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from config import Config
 from models import db, Material, MaterialFoto, MaterialPDF, Factura
 from functools import wraps
+from threading import RLock
+from secrets import token_hex, compare_digest
+
+from carrusel import (
+    inicializar_carrusel, leer_carrusel, actualizar_carrusel, version_carrusel
+)
 
 
 app = Flask(__name__)
 app.config.from_object(Config)
 
 db.init_app(app)
+
+# Evita que la edición del carrusel coincida con un respaldo o restauración.
+bloqueo_carrusel = RLock()
+
+
+def sincronizar_carrusel(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        with bloqueo_carrusel:
+            return func(*args, **kwargs)
+    return wrapper
+
+
+def obtener_imagenes_carrusel():
+    carpeta = app.config["UPLOAD_FOLDER_CARRUSEL"]
+    inicializar_carrusel(carpeta, app.static_folder)
+    return leer_carrusel(carpeta, app.config["MAX_IMAGENES_CARRUSEL"])
 
 
 # Crear carpetas de uploads si no existen
@@ -732,14 +755,17 @@ def generar_metadata_respaldo(nombre_respaldo, conteos, archivos_incluidos):
             "database.db",
             "uploads/fotos",
             "uploads/pdfs",
-            "uploads/facturas"
+            "uploads/facturas",
+            "uploads/carrusel"
         ],
         "conteos": conteos,
         "archivos_incluidos": archivos_incluidos
     }
 
 
+@sincronizar_carrusel
 def construir_zip_respaldo(nombre_respaldo):
+    imagenes_carrusel = obtener_imagenes_carrusel()
     ruta_db = obtener_ruta_database()
 
     if not os.path.isfile(ruta_db):
@@ -785,10 +811,21 @@ def construir_zip_respaldo(nombre_respaldo):
             "uploads/facturas"
         )
 
+        # Incluir el manifiesto y únicamente las imágenes activas.
+        zip_file.writestr("uploads/carrusel/", "")
+        for nombre in ["imagenes.json", *imagenes_carrusel]:
+            if not agregar_archivo_a_zip(
+                zip_file,
+                os.path.join(app.config["UPLOAD_FOLDER_CARRUSEL"], nombre),
+                f"uploads/carrusel/{nombre}"
+            ):
+                raise FileNotFoundError("Falta un archivo del carrusel.")
+
         archivos_incluidos = {
             "fotos": archivos_fotos,
             "pdfs_materiales": archivos_pdfs,
-            "pdfs_facturas": archivos_facturas
+            "pdfs_facturas": archivos_facturas,
+            "imagenes_carrusel": len(imagenes_carrusel)
         }
 
         metadata = generar_metadata_respaldo(
@@ -820,6 +857,7 @@ def asegurar_carpetas_uploads():
     os.makedirs(app.config["UPLOAD_FOLDER_FOTOS"], exist_ok=True)
     os.makedirs(app.config["UPLOAD_FOLDER_PDFS"], exist_ok=True)
     os.makedirs(app.config["UPLOAD_FOLDER_FACTURAS"], exist_ok=True)
+    os.makedirs(app.config["UPLOAD_FOLDER_CARRUSEL"], exist_ok=True)
 
 
 def generar_nombre_respaldo_automatico():
@@ -1016,8 +1054,56 @@ def salir_modo_edicion():
 
 # MENÚ PRINCIPAL
 @app.route("/")
+@sincronizar_carrusel
 def menu():
-    return render_template("menu.html")
+    imagenes = obtener_imagenes_carrusel()
+    if "token_carrusel" not in session:
+        session["token_carrusel"] = token_hex(32)
+
+    return render_template(
+        "menu.html",
+        imagenes_carrusel=imagenes,
+        version_imagenes_carrusel=version_carrusel(imagenes),
+        token_carrusel=session["token_carrusel"],
+        max_imagenes_carrusel=app.config["MAX_IMAGENES_CARRUSEL"]
+    )
+
+
+@app.route("/carrusel/guardar", methods=["POST"])
+@sincronizar_carrusel
+def guardar_carrusel():
+    # No requiere modo edición; los demás permisos permanecen intactos.
+    esperado = session.get("token_carrusel", "")
+    recibido = request.form.get("token_carrusel", "")
+    if not esperado or not compare_digest(esperado.encode(), recibido.encode()):
+        flash("Sesión no válida. Recarga la página.", "error")
+        return redirect(url_for("menu"))
+
+    try:
+        actuales = obtener_imagenes_carrusel()
+        if request.form.get("version_carrusel") != version_carrusel(actuales):
+            raise ValueError("El carrusel cambió. Revisa las imágenes e inténtalo nuevamente.")
+
+        nuevas = archivos_con_nombre(request.files.getlist("fotos_carrusel"))
+        for foto in nuevas:
+            if not extension_permitida(secure_filename(foto.filename), app.config["EXTENSIONES_FOTOS"]):
+                raise ValueError("Solo se permiten imágenes PNG, JPG, JPEG, GIF o WEBP.")
+
+        actualizar_carrusel(
+            app.config["UPLOAD_FOLDER_CARRUSEL"],
+            actuales,
+            request.form.getlist("conservar_carrusel"),
+            nuevas,
+            app.config["MAX_IMAGENES_CARRUSEL"]
+        )
+        flash("Imágenes del carrusel actualizadas correctamente.", "success")
+    except ValueError as error:
+        flash(str(error), "error")
+    except Exception:
+        app.logger.exception("No se pudo guardar el carrusel")
+        flash("No se pudieron guardar las imágenes del carrusel.", "error")
+
+    return redirect(url_for("menu"))
 
 
 # LISTAR TODOS LOS MATERIALES
@@ -1690,6 +1776,7 @@ def exportar_respaldo():
 
 @app.route("/respaldos/importar", methods=["GET", "POST"])
 @requiere_modo_edicion
+@sincronizar_carrusel
 def importar_respaldo():
     if request.method == "GET":
         return render_template("respaldos/importar.html")
@@ -1731,6 +1818,16 @@ def importar_respaldo():
 
         if error_db:
             flash(error_db, "error")
+            return redirect(url_for("importar_respaldo"))
+
+        # Validar o inicializar el carrusel en la copia temporal, antes de
+        # reemplazar la base de datos o los archivos de la instalación.
+        try:
+            carpeta_carrusel = os.path.join(carpeta_extraida, "uploads", "carrusel")
+            inicializar_carrusel(carpeta_carrusel, app.static_folder)
+            leer_carrusel(carpeta_carrusel, app.config["MAX_IMAGENES_CARRUSEL"], verificar_bytes=True)
+        except (ValueError, OSError):
+            flash("El carrusel del respaldo no es válido. No se reemplazó la información.", "error")
             return redirect(url_for("importar_respaldo"))
 
         try:
