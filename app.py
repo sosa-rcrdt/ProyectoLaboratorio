@@ -20,6 +20,7 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 
 from config import Config
 from models import db, Material, MaterialFoto, MaterialPDF, Factura
+from sqlalchemy import or_
 from functools import wraps
 from threading import RLock
 from secrets import token_hex, compare_digest
@@ -175,8 +176,6 @@ def validar_archivos(fotos, pdfs, fotos_actuales=0, pdfs_actuales=0):
         filename = secure_filename(pdf.filename)
         if not extension_permitida(filename, app.config["EXTENSIONES_PDFS"]):
             return "Solo se permiten archivos PDF."
-
-    return None
 
     return None
 
@@ -431,7 +430,7 @@ def construir_pdf_inventario_docente(profesor, materiales, busqueda=None, estado
     datos_profesor = PROFESORES.get(profesor, {})
     fecha_generacion = datetime.now().strftime("%d/%m/%Y %H:%M")
 
-    elementos.append(Paragraph("Laboratiorio de Electrónica y Optoelectrónica", titulo_style))
+    elementos.append(Paragraph("Laboratorio de Electrónica y Optoelectrónica", titulo_style))
     elementos.append(Paragraph(
         "Reporte de resultados de búsqueda"
         if busqueda is not None
@@ -1279,17 +1278,17 @@ def consultar_materiales_por_busqueda(busqueda, estado=""):
             Material.no_inventario.ilike(f"%{busqueda}%")
         ]
 
-        if busqueda.isdigit():
-            filtros.append(Material.anio == int(busqueda))
+        if busqueda.isdecimal():
+            try:
+                anio = int(busqueda)
 
-        query = query.filter(
-            filtros[0] |
-            filtros[1] |
-            filtros[2] |
-            filtros[3] |
-            filtros[4] |
-            (filtros[5] if len(filtros) > 5 else False)
-        )
+                if 1 <= anio <= 9999:
+                    filtros.append(Material.anio == anio)
+
+            except ValueError:
+                pass
+
+        query = query.filter(or_(*filtros))
 
     if estado:
         query = query.filter(

@@ -2,7 +2,7 @@
 
 Aplicación web local desarrollada con Flask para administrar materiales de laboratorio, facturas, archivos PDF, fotografías y respaldos completos del sistema.
 
-El sistema está diseñado para funcionar en una computadora local, sin depender de internet, servidores externos ni cuentas de usuario. La información se guarda en una base de datos SQLite (`database.db`) y los archivos cargados se almacenan dentro de `static/uploads/`.
+El sistema está diseñado para funcionar en una computadora local, sin depender de servidores externos ni cuentas de usuario para gestionar sus datos. Las tipografías e iconos se cargan desde Google Fonts; sin internet pueden verse distintos o no mostrarse. La instalación de dependencias mediante pip requiere normalmente conexión a internet. La información se guarda en una base de datos SQLite (`database.db`) y los archivos cargados se almacenan dentro de `static/uploads/`.
 
 ---
 
@@ -11,8 +11,9 @@ El sistema está diseñado para funcionar en una computadora local, sin depender
 El sistema permite:
 
 - Consultar materiales de laboratorio.
-- Buscar materiales.
-- Filtrar materiales por profesor.
+- Buscar materiales por nombre, marca, número de serie, modelo, número de inventario o año.
+- Filtrar materiales por profesor y por estado, tanto en la búsqueda general como en la búsqueda por docente.
+- Buscar únicamente por estado en la búsqueda general.
 - Registrar, editar y eliminar materiales.
 - Subir varias fotos por material.
 - Subir varios PDFs por material.
@@ -21,10 +22,38 @@ El sistema permite:
 - Registrar, editar, buscar y eliminar facturas.
 - Subir un PDF por factura.
 - Filtrar facturas por profesor.
-- Generar PDF de inventario por docente.
+- Generar y descargar PDF de inventario por docente y de resultados de búsqueda general, respetando los filtros y sin limitar el reporte a la página visible.
+- Personalizar las imágenes del carrusel de la pantalla principal, incluso en modo consulta.
 - Exportar respaldo completo del sistema.
 - Importar respaldo completo del sistema.
 - Trabajar en modo consulta o modo edición.
+
+### Búsqueda y estado de los materiales
+
+Los estados disponibles son **Disponible**, **En préstamo**, **Fuera de servicio** y **En mantenimiento**. La opción **Todos los estados** no restringe los resultados por estado. En la búsqueda por profesor es necesario seleccionar un docente.
+
+El campo de ubicación se presenta según el estado seleccionado:
+
+| Filtro de estado | Encabezado en las búsquedas y PDF |
+| --- | --- |
+| Todos los estados | Ubicación / Entrega |
+| Fuera de servicio | Entregado a |
+| Disponible, En préstamo o En mantenimiento | Ubicación |
+
+En los formularios de creación y edición la etiqueta cambia según el estado del material. Si cambia el estado, revise también el contenido del campo: el sistema no lo sustituye automáticamente. En el listado general se muestra Ubicación / Entrega. El docente responsable sigue siendo un campo independiente.
+
+El campo que anteriormente se mostraba como número de fabricante ahora se denomina **Modelo**. Internamente se conservan los campos `no_fabricante` y `ubicacion`, por lo que no se necesita una migración de SQLite para estos ajustes.
+
+### Carrusel editable
+
+En la pantalla principal, seleccione **Editar imágenes**. Puede conservar o desmarcar las fotografías existentes y agregar otras desde su computadora. Confirme con **Guardar cambios**; cerrar o cancelar el editor sin guardar no modifica la selección persistente.
+
+- Se permiten JPG/JPEG, PNG, GIF y WEBP.
+- El máximo es de 30 imágenes, de hasta 10 MB y 40 millones de píxeles cada una para nuevas cargas.
+- Debe conservarse al menos una imagen.
+- Las imágenes ocupan toda la superficie del carrusel: se ajustan proporcionalmente, recortando el excedente desde el centro, sin deformarlas ni alterar los archivos originales.
+- La primera vez se copian las ocho imágenes de fábrica desde `static/css/` a la carpeta editable.
+- Los cambios se conservan después de cerrar el sistema y se incluyen en los respaldos.
 
 ---
 
@@ -39,7 +68,10 @@ proyecto/
     └── uploads/
         ├── fotos/
         ├── pdfs/
-        └── facturas/
+        ├── facturas/
+        └── carrusel/
+            ├── imagenes.json
+            └── archivos de imágenes
 ```
 
 ### `database.db`
@@ -58,6 +90,7 @@ Contiene los archivos físicos cargados por el usuario:
 - `static/uploads/fotos/`: fotografías de materiales.
 - `static/uploads/pdfs/`: PDFs de materiales.
 - `static/uploads/facturas/`: PDFs de facturas.
+- `static/uploads/carrusel/`: imágenes editables y `imagenes.json`, que registra sus nombres y orden. El carrusel no utiliza ninguna tabla de SQLite.
 
 **Importante:** no basta con copiar solo `database.db`. Para mover el sistema completo a otra computadora se debe usar la función **Exportar respaldo** desde la aplicación.
 
@@ -104,7 +137,7 @@ El sistema podría funcionar en algunas versiones anteriores, pero para evitar p
 
 ## 4. Dependencias del proyecto
 
-El archivo `requirements.txt` debe contener las dependencias principales del sistema.
+El archivo `requirements.txt` debe contener las dependencias principales del sistema y guardarse con codificación UTF-8.
 
 Contenido recomendado:
 
@@ -163,7 +196,7 @@ Si aparece un mensaje como:
 'python' no se reconoce como un comando interno o externo
 ```
 
-or:
+o:
 
 ```text
 Python was not found
@@ -297,9 +330,19 @@ py -3 -m venv venv
 
 ### 6.3. Activar entorno virtual
 
+En Símbolo del sistema (cmd):
+
 ```bat
-venv\Scripts\activate
+venv\Scriptsctivate.bat
 ```
+
+En PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+También puede usar directamente `venv\Scripts\python.exe` para ejecutar los comandos de Python sin activar el entorno.
 
 ### 6.4. Actualizar pip
 
@@ -333,7 +376,7 @@ abra el navegador en:
 http://127.0.0.1:5000
 ```
 
-Para detener esta prueba, cierre primero la pestaña del navegador y después cierre la ventana de la terminal, o use `Ctrl + C`.
+Para detener esta prueba, espere a que terminen las operaciones en curso y use `Ctrl + C` en la terminal.
 
 ---
 
@@ -345,7 +388,7 @@ Después de que el sistema ya fue instalado en la computadora, el uso diario se 
 iniciar.bat
 ```
 
-El archivo `iniciar.bat` sirve únicamente para iniciar el sistema. No instala dependencias ni crea el entorno virtual.
+El archivo `iniciar.bat` sirve únicamente para iniciar el sistema. No instala dependencias ni crea el entorno virtual. Si indica que debe ejecutar `instalar.bat`, tenga presente que ese archivo no se incluye en esta versión: siga la instalación manual de la sección 6.
 
 Este archivo se encarga de:
 
@@ -383,6 +426,7 @@ No cierre la ventana mientras el sistema esté:
 - Editando una factura.
 - Eliminando información.
 - Subiendo fotos o PDFs.
+- Guardando imágenes del carrusel.
 - Importando un respaldo.
 - Exportando un respaldo.
 
@@ -443,7 +487,9 @@ Permite:
 
 - Ver materiales.
 - Buscar materiales.
-- Filtrar por profesor.
+- Filtrar por profesor y estado.
+- Descargar PDF de los resultados de materiales.
+- Editar las imágenes del carrusel.
 - Ver fotos y PDFs.
 - Ver facturas.
 - Buscar facturas.
@@ -451,14 +497,13 @@ Permite:
 
 No permite:
 
-- Crear.
-- Editar.
-- Eliminar.
+- Crear, editar o eliminar materiales y facturas.
+- Eliminar sus archivos adjuntos.
 - Importar o exportar respaldos.
 
 ### Modo edición
 
-Permite:
+Incluye las funciones de consulta y además permite:
 
 - Crear materiales.
 - Editar materiales.
@@ -488,6 +533,12 @@ en la variable:
 EDIT_PASSWORD
 ```
 
+### Clave de sesión (`SECRET_KEY`)
+
+Flask utiliza `SECRET_KEY` para firmar las cookies de sesión y detectar modificaciones no autorizadas. En este proyecto protege, entre otros datos, el indicador `modo_edicion`, los mensajes temporales y el token del carrusel. No es la contraseña de acceso ni cifra la base de datos.
+
+En la versión actual ambas claves se definen en `config.py`. Como mejora de seguridad, deben reemplazarse las claves que hayan sido publicadas y trasladarse a una configuración local que no se versione. Genere una clave de sesión aleatoria y manténgala estable entre reinicios. Cambiarla invalida las sesiones anteriores, pero no elimina registros ni archivos. No publique las claves ni exponga el servidor directamente a internet.
+
 ---
 
 ## 11. Respaldos del sistema
@@ -504,10 +555,13 @@ metadata.json
 uploads/
 ├── fotos/
 ├── pdfs/
-└── facturas/
+├── facturas/
+└── carrusel/
+    ├── imagenes.json
+    └── archivos de imágenes
 ```
 
-Este respaldo puede guardarse donde el usuario quiera: USB, escritorio, Descargas, Drive, etc.
+Este respaldo puede guardarse donde el usuario quiera: USB, escritorio, Descargas, Drive, etc. Guarde las copias en ubicaciones con acceso controlado, ya que contienen la información y los archivos del laboratorio. Los respaldos no incluyen el código, las dependencias ni las claves de configuración.
 
 ### Importar respaldo
 
@@ -515,7 +569,11 @@ Permite seleccionar un archivo `.zip` generado por el sistema y restaurarlo.
 
 **Advertencia importante:** al importar un respaldo se reemplaza la información actual del sistema.
 
-Antes de importar, el sistema genera automáticamente un respaldo interno del estado actual. Para evitar acumulación innecesaria, conserva solo los respaldos automáticos más recientes.
+Antes de importar, el sistema genera automáticamente un respaldo interno del estado actual. Para evitar acumulación innecesaria, conserva hasta 10 respaldos automáticos.
+
+Los respaldos anteriores que no contienen `uploads/carrusel/` se pueden importar: el sistema inicializa el carrusel con las ocho fotografías de fábrica. Si el respaldo incluye un carrusel válido, se recupera su selección personalizada.
+
+La restauración no combina registros de distintas computadoras. Conserve una copia externa verificada antes de importar; si falla una restauración, puede ser necesario recuperar manualmente el respaldo automático anterior.
 
 ### Regla práctica para cambiar de computadora
 
@@ -531,7 +589,21 @@ Al llegar a otra computadora:
 Importar respaldo
 ```
 
-Así se mantiene la información completa, incluyendo base de datos, fotos y PDFs.
+Así se mantiene la información completa, incluyendo base de datos, fotografías, PDFs y carrusel. Si se han registrado datos diferentes en varias computadoras, no importe un ZIP sobre otra instalación sin revisar primero qué información se reemplazará.
+
+### Actualizar una computadora donde ya existe el sistema
+
+1. Exporte un respaldo desde la instalación actual y guarde una copia externa; compruebe que el ZIP se abre y contiene la base de datos y sus archivos.
+2. Detenga el servidor local y conserve una copia de la carpeta anterior y de su configuración.
+3. Actualice los archivos de código a la versión nueva, sin sobrescribir `database.db`, `static/uploads/`, `backups/` ni `venv/`. Revise los cambios de `config.py` y conserve las claves locales si fueron personalizadas.
+4. Si cambian las dependencias, ejecute `venv\Scripts\python.exe -m pip install -r requirements.txt`.
+5. Inicie el sistema y compruebe los registros, las fotografías, los filtros, los PDF y el carrusel.
+
+Los cambios de interfaz, filtros, reportes y carrusel descritos en este README no requieren migraciones de base de datos. Si los datos locales permanecen intactos, no hace falta importar el respaldo.
+
+### Instalar en una computadora nueva
+
+Realice la instalación inicial de la sección 6. Si necesita trasladar información, autentíquese e importe el último respaldo verificado de la instalación de origen. Compruebe los registros y archivos antes de comenzar a trabajar.
 
 ---
 
@@ -552,7 +624,7 @@ Contiene los registros.
 
 ### `static/uploads/`
 
-Contiene las fotos y PDFs.
+Contiene las fotos, los PDFs y las imágenes personalizadas del carrusel con su manifiesto.
 
 ### `backups/`
 
@@ -572,6 +644,7 @@ Si necesita mover la información, use la función **Exportar respaldo** desde e
 proyecto/
 ├── app.py
 ├── models.py
+├── carrusel.py
 ├── config.py
 ├── database.db
 ├── requirements.txt
@@ -581,15 +654,21 @@ proyecto/
 ├── static/
 │   ├── css/
 │   │   ├── styles.css
-│   │   └── dibujolab.png
+│   │   ├── dibujolab.png
+│   │   ├── Logo CAOyF.jpg
+│   │   └── carr1.JPG ... carr8.jpg (imágenes de fábrica)
 │   ├── js/
 │   │   ├── main.js
 │   │   ├── materiales.js
-│   │   └── facturas.js
+│   │   ├── facturas.js
+│   │   └── carrusel.js
 │   └── uploads/
 │       ├── fotos/
 │       ├── pdfs/
-│       └── facturas/
+│       ├── facturas/
+│       └── carrusel/
+│           ├── imagenes.json
+│           └── archivos de imágenes
 ├── templates/
 │   ├── base.html
 │   ├── menu.html
@@ -598,6 +677,8 @@ proyecto/
 │   └── respaldos/
 └── venv/
 ```
+
+`database.db`, `static/uploads/`, `backups/` y `venv/` son archivos y carpetas locales que se crean durante la instalación o el uso; no forman parte del repositorio versionado.
 
 ---
 
@@ -774,6 +855,8 @@ Luego abrir:
 http://127.0.0.1:5001
 ```
 
+Si se cambia el puerto, actualice también la dirección que abre `iniciar.bat`.
+
 ---
 
 ### 14.11. No aparecen fotos o PDFs
@@ -790,6 +873,7 @@ con estas subcarpetas:
 fotos/
 pdfs/
 facturas/
+carrusel/
 ```
 
 Si movió el sistema a otra computadora, no copie solo `database.db`. Use **Exportar respaldo** e **Importar respaldo**.
@@ -824,7 +908,15 @@ Variable:
 EDIT_PASSWORD
 ```
 
-Si se modifica la contraseña, reinicie el servidor para asegurar que el cambio se aplique.
+Si se modifica la contraseña, reinicie el servidor para asegurar que el cambio se aplique. Si necesita invalidar las sesiones existentes, también debe renovar `SECRET_KEY`.
+
+### 14.14. No aparecen las imágenes del carrusel
+
+Revise que las ocho imágenes originales sigan en `static/css/` y que `static/uploads/carrusel/` contenga `imagenes.json` y las imágenes referenciadas. No borre el manifiesto ni cambie nombres manualmente. Si se perdió una selección personalizada, recupérela mediante un respaldo válido.
+
+### 14.15. El PDF no coincide con los resultados
+
+Aplique primero los filtros mediante el botón Buscar o Filtrar y descargue el PDF desde los resultados. El documento incluye todos los registros que coinciden con la consulta, no solo los de la página visible.
 
 ---
 
@@ -837,7 +929,9 @@ Si se modifica la contraseña, reinicie el servidor para asegurar que el cambio 
 - No mover ni renombrar manualmente archivos dentro de `static/uploads/`.
 - No ejecutar varias instancias del sistema sobre la misma base de datos.
 - Cerrar primero el navegador y luego la ventana negra de `iniciar.bat`.
-- Guardar copias externas de los respaldos importantes.
+- Guardar copias externas de los respaldos importantes y comprobar periódicamente que pueden restaurarse en una instalación de prueba.
+- No versionar archivos de usuarios, bases de datos, respaldos ni credenciales locales.
+- Antes de distribuir una actualización, comprobar la creación y edición de materiales, búsquedas y PDF, carrusel, exportación e importación.
 
 ---
 
@@ -879,7 +973,7 @@ Para una entrega local más estable, se recomienda usar:
 app.run(debug=False)
 ```
 
-Esto evita que el usuario final vea mensajes técnicos detallados en caso de error.
+Esto desactiva el depurador de Flask. El código de esta versión ya utiliza `debug=False`. Mantenga el servicio en `127.0.0.1` para su uso local; el servidor de desarrollo de Flask no está diseñado para publicarse directamente en internet.
 
 ---
 
@@ -937,4 +1031,4 @@ Ctrl + C → S → Enter
 
 ## 19. Nota final
 
-Este sistema funciona como una aplicación local. La base de datos y los archivos viven en la computadora donde se ejecuta. Para conservar la información y moverla correctamente, use siempre el módulo de respaldos integrado.
+Este sistema funciona como una aplicación local. La base de datos y los archivos viven en la computadora donde se ejecuta. Para conservar la información y moverla correctamente, use siempre el módulo de respaldos integrado. Las actualizaciones de código y la restauración de datos son operaciones distintas: no sustituya los datos locales si solo necesita actualizar el programa.

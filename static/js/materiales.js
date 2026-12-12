@@ -589,7 +589,7 @@ function obtenerCamposVaciosMaterial() {
             id: "inventariado",
             etiqueta: "Inventariado"
         },
-                {
+        {
             id: "ubicacion",
             etiqueta: document.getElementById("labelUbicacion")?.textContent || "Ubicación / Entrega"
         }
