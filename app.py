@@ -331,10 +331,14 @@ def agregar_pie_pagina_pdf(canvas, doc):
     canvas.restoreState()
 
 
-def construir_pdf_inventario_docente(profesor, materiales):
+def construir_pdf_inventario_docente(profesor, materiales, busqueda=None):
     buffer = BytesIO()
 
-    titulo_pdf = f"Inventario de Docente - {profesor}"
+    titulo_pdf = (
+        f"Resultados de busqueda - {busqueda}"
+        if busqueda is not None
+        else f"Inventario de Docente - {profesor}"
+    )
 
     doc = SimpleDocTemplate(
         buffer,
@@ -412,7 +416,12 @@ def construir_pdf_inventario_docente(profesor, materiales):
     fecha_generacion = datetime.now().strftime("%d/%m/%Y %H:%M")
 
     elementos.append(Paragraph("Laboratiorio de Electrónica y Optoelectrónica", titulo_style))
-    elementos.append(Paragraph("Reporte general de materiales asignados", subtitulo_style))
+    elementos.append(Paragraph(
+        "Reporte de resultados de búsqueda"
+        if busqueda is not None
+        else "Reporte general de materiales asignados",
+        subtitulo_style
+    ))
 
     info_data = [
         [
@@ -426,6 +435,20 @@ def construir_pdf_inventario_docente(profesor, materiales):
             Paragraph("<b>Tipo de reporte:</b> Inventario por docente", info_style),
         ],
     ]
+
+    if busqueda is not None:
+        info_data = [
+            [
+                Paragraph(f"<b>Búsqueda:</b> {escape(texto_pdf(busqueda))}", info_style),
+                Paragraph(f"<b>Total de materiales:</b> {len(materiales)}", info_style),
+                Paragraph(f"<b>Fecha de generación:</b> {escape(fecha_generacion)}", info_style),
+            ],
+            [
+                Paragraph("<b>Tipo de reporte:</b> Búsqueda general", info_style),
+                "",
+                ""
+            ],
+        ]
 
     info_table = Table(
         info_data,
@@ -460,6 +483,9 @@ def construir_pdf_inventario_docente(profesor, materiales):
         "Estado"
     ]
 
+    if busqueda is not None:
+        encabezados.append("Responsable")
+
     tabla_datos = [
         [Paragraph(escape(encabezado), encabezado_style) for encabezado in encabezados]
     ]
@@ -477,22 +503,36 @@ def construir_pdf_inventario_docente(profesor, materiales):
             parrafo_pdf(material.ubicacion, celda_style),
             parrafo_pdf(material.estado_prestamo, celda_centro_style),
         ])
+        if busqueda is not None:
+            tabla_datos[-1].append(
+                parrafo_pdf(material.doctor_responsable, celda_style)
+            )
+
+    anchos = [
+        1.40 * inch,  # Material
+        3.05 * inch,  # Descripcion
+        1.15 * inch,  # Marca
+        1.20 * inch,  # No. Serie
+        1.30 * inch,  # No. Fabricante
+        1.15 * inch,  # Inventariado
+        1.25 * inch,  # No. Inventario
+        0.80 * inch,  # Fecha
+        1.20 * inch,  # Ubicacion
+        0.80 * inch,  # Estado
+    ]
+
+    if busqueda is not None:
+        anchos.append(1.80 * inch)  # Responsable
+
+        anchos = [
+            ancho * ancho_total / sum(anchos)
+            for ancho in anchos
+        ]
 
     tabla = Table(
         tabla_datos,
         repeatRows=1,
-        colWidths=[
-            1.40 * inch,  # Material
-            3.05 * inch,  # Descripcion
-            1.15 * inch,  # Marca
-            1.20 * inch,  # No. Serie
-            1.30 * inch,  # No. Fabricante
-            1.15 * inch,  # Inventariado
-            1.25 * inch,  # No. Inventario
-            0.80 * inch,  # Fecha
-            1.20 * inch,  # Ubicacion
-            0.80 * inch,  # Estado
-        ]
+        colWidths=anchos
     )
 
     tabla.setStyle(TableStyle([
@@ -1202,6 +1242,27 @@ def crear_material():
         max_archivos=app.config["MAX_ARCHIVOS_POR_TIPO"]
     )
 
+def consultar_materiales_por_busqueda(busqueda):
+    filtros = [
+        Material.nombre_material.ilike(f"%{busqueda}%"),
+        Material.marca.ilike(f"%{busqueda}%"),
+        Material.numero_serie.ilike(f"%{busqueda}%"),
+        Material.no_fabricante.ilike(f"%{busqueda}%"),
+        Material.no_inventario.ilike(f"%{busqueda}%")
+    ]
+
+    if busqueda.isdigit():
+        filtros.append(Material.anio == int(busqueda))
+
+    return Material.query.filter(
+        filtros[0] |
+        filtros[1] |
+        filtros[2] |
+        filtros[3] |
+        filtros[4] |
+        (filtros[5] if len(filtros) > 5 else False)
+    )
+
 
 # BUSCAR MATERIAL
 @app.route("/materiales/buscar", methods=["GET", "POST"])
@@ -1217,25 +1278,7 @@ def buscar_material():
         if not busqueda:
             error = "Debes escribir algo para buscar."
         else:
-            filtros = [
-                Material.nombre_material.ilike(f"%{busqueda}%"),
-                Material.marca.ilike(f"%{busqueda}%"),
-                Material.numero_serie.ilike(f"%{busqueda}%"),
-                Material.no_fabricante.ilike(f"%{busqueda}%"),
-                Material.no_inventario.ilike(f"%{busqueda}%")
-            ]
-
-            if busqueda.isdigit():
-                filtros.append(Material.anio == int(busqueda))
-
-            query = Material.query.filter(
-                filtros[0] |
-                filtros[1] |
-                filtros[2] |
-                filtros[3] |
-                filtros[4] |
-                (filtros[5] if len(filtros) > 5 else False)
-            )
+            query = consultar_materiales_por_busqueda(busqueda)
 
             page = request.args.get('page', 1, type=int)
             paginacion = query.paginate(page=page, per_page=15, error_out=False)
@@ -1282,6 +1325,50 @@ def materiales_por_profesor():
         paginacion=paginacion
     )
 
+# IMPRIMIR RESULTADOS DE BUSQUEDA EN PDF
+@app.route("/materiales/buscar/pdf")
+def imprimir_resultados_busqueda():
+    busqueda = request.args.get("busqueda", "").strip()
+
+    if not busqueda:
+        flash(
+            "Debes realizar una búsqueda para generar el reporte.",
+            "error"
+        )
+        return redirect(url_for("buscar_material"))
+
+    materiales = consultar_materiales_por_busqueda(
+        busqueda
+    ).order_by(Material.nombre_material.asc()).all()
+
+    if not materiales:
+        flash(
+            "No hay materiales para generar el reporte.",
+            "error"
+        )
+        return redirect(
+            url_for("buscar_material", busqueda=busqueda)
+        )
+
+    pdf_buffer = construir_pdf_inventario_docente(
+        profesor=None,
+        materiales=materiales,
+        busqueda=busqueda
+    )
+
+    nombre_archivo = secure_filename(
+        f"resultados_busqueda_{busqueda}.pdf"
+    )
+
+    if not nombre_archivo:
+        nombre_archivo = "resultados_busqueda.pdf"
+
+    return send_file(
+        pdf_buffer,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=nombre_archivo
+    )
 
 # IMPRIMIR INVENTARIO DE DOCENTE EN PDF
 @app.route("/materiales/profesor/pdf")

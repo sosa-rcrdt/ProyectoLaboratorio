@@ -46,9 +46,22 @@
 </div>
 
 {% if busqueda %}
-    <h3 style="margin: 32px 0 16px; font-size: 1.125rem; font-weight: 600; color: var(--text-main);">
-        Resultados para: "<span style="color:var(--primary);">{{ busqueda }}</span>"
-    </h3>
+    <div style="margin: 32px 0 16px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+
+        <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--text-main); margin:0;">
+            Resultados para: "<span style="color:var(--primary);">{{ busqueda }}</span>"
+        </h3>
+
+        {% if resultados %}
+            <a href="{{ url_for('imprimir_resultados_busqueda', busqueda=busqueda) }}"
+               class="btn btn-primary"
+               style="padding: 10px 18px; text-decoration:none;">
+                <i class="material-symbols-rounded">picture_as_pdf</i>
+                Imprimir resultados
+            </a>
+        {% endif %}
+
+    </div>
 
     {% if resultados %}
         <div class="card" style="padding: 0; overflow: hidden;">
