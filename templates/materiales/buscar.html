@@ -10,9 +10,9 @@
 <p class="page-subtitle">Localiza materiales por nombre, marca, número de serie, número de fabricante, número de inventario o año.</p>
 
 <div class="card" style="padding: 24px; background: var(--surface);">
-    <form method="POST" id="formBuscarMaterial" novalidate style="display: flex; gap: 16px; align-items: flex-start;">
-        <div class="form-group" style="flex: 1; margin-bottom: 0;">
-            <label for="busqueda" class="form-label" style="display:none;">Buscar material:</label>
+    <form method="POST" id="formBuscarMaterial" novalidate style="display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap;">
+        <div class="form-group" style="flex: 1 1 260px; min-width: 0; margin-bottom: 0;">
+            <label for="busqueda" class="form-label">Buscar material</label>
 
             <div style="position: relative;">
                 <i class="material-symbols-rounded"
@@ -25,7 +25,7 @@
                        id="busqueda"
                        name="busqueda"
                        value="{{ busqueda }}"
-                       placeholder="Buscar por nombre, marca, serie, fabricante, inventario o año..."
+                       placeholder="Buscar por nombre, marca, serie, modelo, inventario o año..."
                        style="padding-left:48px;">
             </div>
 
@@ -36,24 +36,74 @@
             </div>
         </div>
 
-        <button type="submit" class="btn btn-primary" style="padding: 12px 32px;">
-            <i class="material-symbols-rounded">filter_list</i>
-            Buscar
-        </button>
+        <div class="form-group" style="flex: 0 1 220px; min-width: 180px; margin-bottom: 0;">
+
+            <label for="estadoFiltro" class="form-label">Estado</label>
+
+            <div style="position: relative;">
+
+                <i class="material-symbols-rounded"
+                   style="position:absolute; left:16px; top:50%; transform:translateY(-50%); color:var(--neutral-light);">
+                    checklist
+                </i>
+
+                <select class="form-control"
+                        name="estado"
+                        id="estadoFiltro"
+                        style="padding-left:48px;">
+
+                    <option value="">Todos los estados</option>
+
+                    {% for opcion in estados_validos %}
+                        <option value="{{ opcion }}"
+                            {% if estado == opcion %}selected{% endif %}>
+                            {{ opcion }}
+                        </option>
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+        </div>
+
+        <div style="display: flex; flex-direction: column; min-width: 136px;">
+
+            <label class="form-label" style="visibility: hidden;">Acción</label>
+
+            <button type="submit" class="btn btn-primary" style="padding: 12px 32px;">
+                <i class="material-symbols-rounded">filter_list</i>
+                Buscar
+            </button>
+
+        </div>
     </form>
 
     <div id="erroresBuscar" style="display:none;"></div>
 </div>
 
-{% if busqueda %}
+{% if (busqueda or estado) and not error %}
     <div style="margin: 32px 0 16px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
 
         <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--text-main); margin:0;">
-            Resultados para: "<span style="color:var(--primary);">{{ busqueda }}</span>"
+
+            {% if busqueda %}
+                Resultados para:
+                "<span style="color:var(--primary);">{{ busqueda }}</span>"
+            {% else %}
+                Resultados de materiales
+            {% endif %}
+
+            {% if estado %}
+                <span style="font-size:0.875rem; color:var(--text-muted); font-weight:500;">
+                    | Estado: {{ estado }}
+                </span>
+            {% endif %}
+
         </h3>
 
         {% if resultados %}
-            <a href="{{ url_for('imprimir_resultados_busqueda', busqueda=busqueda) }}"
+            <a href="{{ url_for('imprimir_resultados_busqueda', busqueda=busqueda, estado=estado) }}"
                class="btn btn-primary"
                style="padding: 10px 18px; text-decoration:none;">
                 <i class="material-symbols-rounded">picture_as_pdf</i>
@@ -73,13 +123,13 @@
                             <th>Descripción</th>
                             <th>Marca</th>
                             <th>Nº Serie</th>
-                            <th>Nº Fabricante</th>
+                            <th>Modelo</th>
                             <th>Inventariado</th>
                             <th>Nº Inventario</th>
                             <th>Software</th>
                             <th>Año</th>
                             <th style="min-width: 180px;">Responsable</th>
-                            <th>Ubicación</th>
+                            <th>{{ titulo_ubicacion }}</th>
                             <th>Estado</th>
                             <th>Archivos</th>
                             {% if modo_edicion %}
@@ -202,7 +252,7 @@
         {% if paginacion and paginacion.pages > 1 %}
         <div class="pagination-container" style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 24px; padding-bottom: 24px;">
             {% if paginacion.has_prev %}
-                <a href="{{ url_for('buscar_material', page=paginacion.prev_num, busqueda=busqueda) }}" class="btn btn-secondary" style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
+                <a href="{{ url_for('buscar_material', page=paginacion.prev_num, busqueda=busqueda, estado=estado) }}" class="btn btn-secondary" style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
                     <i class="material-symbols-rounded" style="font-size: 18px;">chevron_left</i> Anterior
                 </a>
             {% else %}
@@ -217,7 +267,7 @@
                         {% if page_num == paginacion.page %}
                             <span class="btn btn-primary" style="padding: 8px 14px; font-weight: bold; cursor: default;">{{ page_num }}</span>
                         {% else %}
-                            <a href="{{ url_for('buscar_material', page=page_num, busqueda=busqueda) }}" class="btn btn-secondary" style="padding: 8px 14px; text-decoration: none;">{{ page_num }}</a>
+                            <a href="{{ url_for('buscar_material', page=page_num, busqueda=busqueda, estado=estado) }}" class="btn btn-secondary" style="padding: 8px 14px; text-decoration: none;">{{ page_num }}</a>
                         {% endif %}
                     {% else %}
                         <span style="padding: 8px; color: var(--text-muted);">...</span>
@@ -226,7 +276,7 @@
             </div>
 
             {% if paginacion.has_next %}
-                <a href="{{ url_for('buscar_material', page=paginacion.next_num, busqueda=busqueda) }}" class="btn btn-secondary" style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
+                <a href="{{ url_for('buscar_material', page=paginacion.next_num, busqueda=busqueda, estado=estado) }}" class="btn btn-secondary" style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
                     Siguiente <i class="material-symbols-rounded" style="font-size: 18px;">chevron_right</i>
                 </a>
             {% else %}
@@ -245,7 +295,7 @@
     {% endif %}
 {% endif %}
 
-{% if not busqueda %}
+{% if not busqueda and not estado %}
 <div style="display: flex; justify-content: center; align-items: flex-end; margin-top: 5px; flex-grow: 1;">
     <img src="{{ url_for('static', filename='css/Logo CAOyF.jpg') }}"
          alt="Ilustración Laboratorio"

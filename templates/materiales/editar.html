@@ -40,7 +40,7 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="no_fabricante" class="form-label">No. Fabricante</label>
+                    <label for="no_fabricante" class="form-label">Modelo</label>
                     <input type="text" class="form-control" id="no_fabricante" name="no_fabricante" value="{{ datos.get('no_fabricante', material.no_fabricante or '') }}">
                 </div>
 
@@ -92,7 +92,7 @@
             </div>
 
             <h3 style="margin-top: 16px; margin-bottom: 24px; color: var(--primary); font-size: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; display:flex; align-items:center; gap:8px;">
-                <i class="material-symbols-rounded">warehouse</i> Ubicación y Responsable
+                <i class="material-symbols-rounded">warehouse</i> Ubicación, Entrega y Responsable
             </h3>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
@@ -110,8 +110,8 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="ubicacion" class="form-label">Ubicación</label>
-                    <input type="text" class="form-control" id="ubicacion" name="ubicacion" value="{{ datos.get('ubicacion', material.ubicacion or '') }}">
+                    <label for="ubicacion" class="form-label" id="labelUbicacion">Ubicación / Entrega</label>
+                    <input type="text" class="form-control" id="ubicacion" name="ubicacion" value="{{ datos.get('ubicacion', material.ubicacion or '') }}" placeholder="Indica la ubicación o a quién se entregó">
                 </div>
 
                 <div class="form-group">

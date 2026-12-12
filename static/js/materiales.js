@@ -1,5 +1,6 @@
 document.addEventListener("DOMContentLoaded", function () {
     configurarCampoInventario();
+    configurarCampoUbicacion();
     inicializarSelectoresArchivosMaterial();
     inicializarLimpiezaErroresMaterial();
     inicializarValidacionCrearMaterial();
@@ -30,6 +31,31 @@ function configurarCampoInventario() {
 
     inventariado.addEventListener("change", actualizarEstado);
     actualizarEstado();
+}
+
+// ===== UBICACIÓN / ENTREGA =====
+function configurarCampoUbicacion() {
+    const estado = document.getElementById("estado_prestamo");
+    const ubicacion = document.getElementById("ubicacion");
+    const etiqueta = document.getElementById("labelUbicacion");
+
+    if (!estado || !ubicacion || !etiqueta) return;
+
+    function actualizarUbicacion() {
+        if (estado.value === "Fuera de servicio") {
+            etiqueta.textContent = "Entregado a";
+            ubicacion.placeholder = "Nombre de la persona o área que recibió el material";
+        } else if (!estado.value) {
+            etiqueta.textContent = "Ubicación / Entrega";
+            ubicacion.placeholder = "Indica la ubicación o a quién se entregó";
+        } else {
+            etiqueta.textContent = "Ubicación";
+            ubicacion.placeholder = "Ej. Estante 4, Nivel B";
+        }
+    }
+
+    estado.addEventListener("change", actualizarUbicacion);
+    actualizarUbicacion();
 }
 
 
@@ -374,18 +400,28 @@ function inicializarValidacionBuscarMaterial() {
 
     if (!formBuscar) return;
 
+    const selectorEstado = document.getElementById("estadoFiltro");
+
+    if (selectorEstado) {
+        selectorEstado.addEventListener("change", function () {
+            limpiarErrorCampo("busqueda");
+        });
+    }
+
     formBuscar.addEventListener("submit", function (event) {
         const erroresCampos = {};
+
         const busqueda = document.getElementById("busqueda")?.value || "";
+        const estado = selectorEstado?.value || "";
 
         limpiarErrores(erroresBuscar);
         limpiarErrorCampo("busqueda");
 
-        if (esVacio(busqueda)) {
+        if (esVacio(busqueda) && esVacio(estado)) {
             agregarErrorCampo(
                 erroresCampos,
                 "busqueda",
-                "Debes escribir algo para buscar."
+                "Escribe algo para buscar o selecciona un estado."
             );
         }
 
@@ -531,7 +567,7 @@ function obtenerCamposVaciosMaterial() {
         },
         {
             id: "no_fabricante",
-            etiqueta: "No. fabricante"
+            etiqueta: "Modelo"
         },
         {
             id: "marca",
@@ -553,9 +589,9 @@ function obtenerCamposVaciosMaterial() {
             id: "inventariado",
             etiqueta: "Inventariado"
         },
-        {
+                {
             id: "ubicacion",
-            etiqueta: "Ubicación"
+            etiqueta: document.getElementById("labelUbicacion")?.textContent || "Ubicación / Entrega"
         }
     ];
 

@@ -113,6 +113,13 @@ PROFESORES = {
     }
 }
 
+ESTADOS_MATERIAL = [
+    "Disponible",
+    "En préstamo",
+    "Fuera de servicio",
+    "En mantenimiento"
+]
+
 PRESUPUESTOS_FACTURA = [
     "Secihti",
     "POA",
@@ -330,12 +337,21 @@ def agregar_pie_pagina_pdf(canvas, doc):
 
     canvas.restoreState()
 
+def encabezado_ubicacion(estado):
+    if estado == "Fuera de servicio":
+        return "Entregado a"
 
-def construir_pdf_inventario_docente(profesor, materiales, busqueda=None):
+    if not estado:
+        return "Ubicación / Entrega"
+
+    return "Ubicación"
+
+
+def construir_pdf_inventario_docente(profesor, materiales, busqueda=None, estado=""):
     buffer = BytesIO()
 
     titulo_pdf = (
-        f"Resultados de busqueda - {busqueda}"
+        f"Resultados de busqueda - {busqueda or 'Todos los materiales'}"
         if busqueda is not None
         else f"Inventario de Docente - {profesor}"
     )
@@ -431,7 +447,7 @@ def construir_pdf_inventario_docente(profesor, materiales, busqueda=None):
         ],
         [
             Paragraph(f"<b>Fecha de generacion:</b> {escape(fecha_generacion)}", info_style),
-            Paragraph(f"<b>Total de materiales:</b> {escape(str(len(materiales)))}", info_style),
+            Paragraph(f"<b>Total de materiales:</b> {len(materiales)}", info_style),
             Paragraph("<b>Tipo de reporte:</b> Inventario por docente", info_style),
         ],
     ]
@@ -439,7 +455,7 @@ def construir_pdf_inventario_docente(profesor, materiales, busqueda=None):
     if busqueda is not None:
         info_data = [
             [
-                Paragraph(f"<b>Búsqueda:</b> {escape(texto_pdf(busqueda))}", info_style),
+                Paragraph(f"<b>Búsqueda:</b> {escape(texto_pdf(busqueda or 'Todos los materiales'))}", info_style),
                 Paragraph(f"<b>Total de materiales:</b> {len(materiales)}", info_style),
                 Paragraph(f"<b>Fecha de generación:</b> {escape(fecha_generacion)}", info_style),
             ],
@@ -449,6 +465,15 @@ def construir_pdf_inventario_docente(profesor, materiales, busqueda=None):
                 ""
             ],
         ]
+
+    info_data.append([
+        Paragraph(
+            f"<b>Estado:</b> {escape(estado or 'Todos los estados')}",
+            info_style
+        ),
+        "",
+        ""
+    ])
 
     info_table = Table(
         info_data,
@@ -475,11 +500,11 @@ def construir_pdf_inventario_docente(profesor, materiales, busqueda=None):
         "Descripcion",
         "Marca",
         "No. Serie",
-        "No. Fabricante",
+        "Modelo",
         "Inventariado",
         "No. Inventario",
         "Fecha",
-        "Ubicacion",
+        encabezado_ubicacion(estado),
         "Estado"
     ]
 
@@ -513,7 +538,7 @@ def construir_pdf_inventario_docente(profesor, materiales, busqueda=None):
         3.05 * inch,  # Descripcion
         1.15 * inch,  # Marca
         1.20 * inch,  # No. Serie
-        1.30 * inch,  # No. Fabricante
+        1.30 * inch,  # Modelo
         1.15 * inch,  # Inventariado
         1.25 * inch,  # No. Inventario
         0.80 * inch,  # Fecha
@@ -1167,7 +1192,7 @@ def listar_materiales():
 @requiere_modo_edicion
 def crear_material():
     current_year = datetime.now().year
-    estados_validos = ["Disponible", "En préstamo", "Fuera de servicio", "En mantenimiento"]
+    estados_validos = ESTADOS_MATERIAL
     inventariado_validos = ["Inventariado", "No Inventariado"]
     error = None
 
@@ -1242,25 +1267,54 @@ def crear_material():
         max_archivos=app.config["MAX_ARCHIVOS_POR_TIPO"]
     )
 
-def consultar_materiales_por_busqueda(busqueda):
-    filtros = [
-        Material.nombre_material.ilike(f"%{busqueda}%"),
-        Material.marca.ilike(f"%{busqueda}%"),
-        Material.numero_serie.ilike(f"%{busqueda}%"),
-        Material.no_fabricante.ilike(f"%{busqueda}%"),
-        Material.no_inventario.ilike(f"%{busqueda}%")
-    ]
+def consultar_materiales_por_busqueda(busqueda, estado=""):
+    query = Material.query
 
-    if busqueda.isdigit():
-        filtros.append(Material.anio == int(busqueda))
+    if busqueda:
+        filtros = [
+            Material.nombre_material.ilike(f"%{busqueda}%"),
+            Material.marca.ilike(f"%{busqueda}%"),
+            Material.numero_serie.ilike(f"%{busqueda}%"),
+            Material.no_fabricante.ilike(f"%{busqueda}%"),
+            Material.no_inventario.ilike(f"%{busqueda}%")
+        ]
 
-    return Material.query.filter(
-        filtros[0] |
-        filtros[1] |
-        filtros[2] |
-        filtros[3] |
-        filtros[4] |
-        (filtros[5] if len(filtros) > 5 else False)
+        if busqueda.isdigit():
+            filtros.append(Material.anio == int(busqueda))
+
+        query = query.filter(
+            filtros[0] |
+            filtros[1] |
+            filtros[2] |
+            filtros[3] |
+            filtros[4] |
+            (filtros[5] if len(filtros) > 5 else False)
+        )
+
+    if estado:
+        query = query.filter(
+            Material.estado_prestamo == estado
+        )
+
+    return query.order_by(
+        Material.nombre_material.asc(),
+        Material.id.asc()
+    )
+
+
+def consultar_materiales_por_profesor(profesor, estado=""):
+    query = Material.query.filter_by(
+        doctor_responsable=profesor
+    )
+
+    if estado:
+        query = query.filter(
+            Material.estado_prestamo == estado
+        )
+
+    return query.order_by(
+        Material.nombre_material.asc(),
+        Material.id.asc()
     )
 
 
@@ -1268,26 +1322,49 @@ def consultar_materiales_por_busqueda(busqueda):
 @app.route("/materiales/buscar", methods=["GET", "POST"])
 def buscar_material():
     resultados = []
-    busqueda = ""
     error = None
     paginacion = None
 
-    if request.method == "POST" or (request.method == "GET" and request.args.get("busqueda")):
-        busqueda = (request.form.get("busqueda") or request.args.get("busqueda", "")).strip()
+    datos = (
+        request.form
+        if request.method == "POST"
+        else request.args
+    )
 
-        if not busqueda:
-            error = "Debes escribir algo para buscar."
+    busqueda = datos.get("busqueda", "").strip()
+    estado = datos.get("estado", "").strip()
+
+    if request.method == "POST" or busqueda or estado:
+
+        if estado and estado not in ESTADOS_MATERIAL:
+            error = "El estado seleccionado no es válido."
+
+        elif not busqueda and not estado:
+            error = "Escribe algo para buscar o selecciona un estado."
+
         else:
-            query = consultar_materiales_por_busqueda(busqueda)
+            query = consultar_materiales_por_busqueda(
+                busqueda,
+                estado
+            )
 
-            page = request.args.get('page', 1, type=int)
-            paginacion = query.paginate(page=page, per_page=15, error_out=False)
+            page = request.args.get("page", 1, type=int)
+
+            paginacion = query.paginate(
+                page=page,
+                per_page=15,
+                error_out=False
+            )
+
             resultados = paginacion.items
 
     return render_template(
         "materiales/buscar.html",
         resultados=resultados,
         busqueda=busqueda,
+        estado=estado,
+        estados_validos=ESTADOS_MATERIAL,
+        titulo_ubicacion=encabezado_ubicacion(estado),
         error=error,
         paginacion=paginacion
     )
@@ -1297,23 +1374,46 @@ def buscar_material():
 @app.route("/materiales/profesor", methods=["GET", "POST"])
 def materiales_por_profesor():
     resultados = []
-    profesor_buscado = ""
     error = None
     paginacion = None
 
-    if request.method == "POST" or (request.method == "GET" and request.args.get("doctor_responsable")):
-        profesor_buscado = (request.form.get("doctor_responsable") or request.args.get("doctor_responsable", "")).strip()
+    datos = (
+        request.form
+        if request.method == "POST"
+        else request.args
+    )
+
+    profesor_buscado = datos.get(
+        "doctor_responsable", ""
+    ).strip()
+
+    estado = datos.get("estado", "").strip()
+
+    if request.method == "POST" or profesor_buscado or estado:
 
         if not profesor_buscado:
             error = "Debes seleccionar un profesor."
+
         elif profesor_buscado not in PROFESORES:
             error = "El profesor seleccionado no es válido."
+
+        elif estado and estado not in ESTADOS_MATERIAL:
+            error = "El estado seleccionado no es válido."
+
         else:
-            query = Material.query.filter_by(
-                doctor_responsable=profesor_buscado
+            query = consultar_materiales_por_profesor(
+                profesor_buscado,
+                estado
             )
-            page = request.args.get('page', 1, type=int)
-            paginacion = query.paginate(page=page, per_page=15, error_out=False)
+
+            page = request.args.get("page", 1, type=int)
+
+            paginacion = query.paginate(
+                page=page,
+                per_page=15,
+                error_out=False
+            )
+
             resultados = paginacion.items
 
     return render_template(
@@ -1321,47 +1421,62 @@ def materiales_por_profesor():
         resultados=resultados,
         profesor_buscado=profesor_buscado,
         profesores=PROFESORES,
+        estado=estado,
+        estados_validos=ESTADOS_MATERIAL,
+        titulo_ubicacion=encabezado_ubicacion(estado),
         error=error,
         paginacion=paginacion
     )
+
 
 # IMPRIMIR RESULTADOS DE BUSQUEDA EN PDF
 @app.route("/materiales/buscar/pdf")
 def imprimir_resultados_busqueda():
     busqueda = request.args.get("busqueda", "").strip()
+    estado = request.args.get("estado", "").strip()
 
-    if not busqueda:
+    if estado and estado not in ESTADOS_MATERIAL:
+        flash("El estado seleccionado no es válido.", "error")
+        return redirect(url_for("buscar_material"))
+
+    if not busqueda and not estado:
         flash(
-            "Debes realizar una búsqueda para generar el reporte.",
+            "Escribe algo para buscar o selecciona un estado.",
             "error"
         )
         return redirect(url_for("buscar_material"))
 
     materiales = consultar_materiales_por_busqueda(
-        busqueda
-    ).order_by(Material.nombre_material.asc()).all()
+        busqueda,
+        estado
+    ).all()
 
     if not materiales:
         flash(
             "No hay materiales para generar el reporte.",
             "error"
         )
-        return redirect(
-            url_for("buscar_material", busqueda=busqueda)
-        )
+        return redirect(url_for(
+            "buscar_material",
+            busqueda=busqueda,
+            estado=estado
+        ))
 
     pdf_buffer = construir_pdf_inventario_docente(
         profesor=None,
         materiales=materiales,
-        busqueda=busqueda
+        busqueda=busqueda,
+        estado=estado
     )
+
+    criterio = busqueda or "materiales"
+
+    if estado:
+        criterio += f"_{estado}"
 
     nombre_archivo = secure_filename(
-        f"resultados_busqueda_{busqueda}.pdf"
+        f"resultados_busqueda_{criterio}.pdf"
     )
-
-    if not nombre_archivo:
-        nombre_archivo = "resultados_busqueda.pdf"
 
     return send_file(
         pdf_buffer,
@@ -1370,33 +1485,61 @@ def imprimir_resultados_busqueda():
         download_name=nombre_archivo
     )
 
+
 # IMPRIMIR INVENTARIO DE DOCENTE EN PDF
 @app.route("/materiales/profesor/pdf")
 def imprimir_inventario_docente():
-    profesor = request.args.get("doctor_responsable", "").strip()
+    profesor = request.args.get(
+        "doctor_responsable", ""
+    ).strip()
+
+    estado = request.args.get("estado", "").strip()
 
     if not profesor:
-        flash("Debes seleccionar un profesor para generar el inventario.", "error")
+        flash(
+            "Debes seleccionar un profesor para generar el inventario.",
+            "error"
+        )
         return redirect(url_for("materiales_por_profesor"))
 
     if profesor not in PROFESORES:
         flash("El profesor seleccionado no es válido.", "error")
         return redirect(url_for("materiales_por_profesor"))
 
-    materiales = Material.query.filter_by(
-        doctor_responsable=profesor
-    ).order_by(Material.nombre_material.asc()).all()
-
-    if not materiales:
-        flash("No hay materiales para generar el inventario de este docente.", "error")
+    if estado and estado not in ESTADOS_MATERIAL:
+        flash("El estado seleccionado no es válido.", "error")
         return redirect(url_for("materiales_por_profesor"))
 
-    pdf_buffer = construir_pdf_inventario_docente(profesor, materiales)
+    materiales = consultar_materiales_por_profesor(
+        profesor,
+        estado
+    ).all()
 
-    nombre_archivo = secure_filename(f"inventario_{profesor}.pdf")
+    if not materiales:
+        flash(
+            "No hay materiales para generar el inventario de este docente.",
+            "error"
+        )
+        return redirect(url_for(
+            "materiales_por_profesor",
+            doctor_responsable=profesor,
+            estado=estado
+        ))
 
-    if not nombre_archivo:
-        nombre_archivo = "inventario_docente.pdf"
+    pdf_buffer = construir_pdf_inventario_docente(
+        profesor,
+        materiales,
+        estado=estado
+    )
+
+    criterio = profesor
+
+    if estado:
+        criterio += f"_{estado}"
+
+    nombre_archivo = secure_filename(
+        f"inventario_{criterio}.pdf"
+    )
 
     return send_file(
         pdf_buffer,
@@ -1412,8 +1555,7 @@ def imprimir_inventario_docente():
 def editar_material(id):
     current_year = datetime.now().year
     material = Material.query.get_or_404(id)
-
-    estados_validos = ["Disponible", "En préstamo", "Fuera de servicio", "En mantenimiento"]
+    estados_validos = ESTADOS_MATERIAL
     inventariado_validos = ["Inventariado", "No Inventariado"]
     error = None
 

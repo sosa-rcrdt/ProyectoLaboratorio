@@ -4,8 +4,6 @@
 
 {% block content %}
 
-
-
 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px;">
     <div>
         <h1 class="page-title">Inventario por Profesor</h1>
@@ -14,8 +12,9 @@
 </div>
 
 <div class="card" style="padding: 24px;">
-    <form method="POST" id="formProfesor" novalidate style="display: flex; gap: 16px; align-items: flex-start;">
-        <div class="form-group" style="flex: 1; margin-bottom: 0;">
+    <form method="POST" id="formProfesor" novalidate style="display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap;">
+
+        <div class="form-group" style="flex: 1 1 260px; min-width: 0; margin-bottom: 0;">
             <label for="doctor_responsable" class="form-label">Seleccionar Profesor</label>
 
             <div style="position: relative;">
@@ -28,6 +27,7 @@
                         name="doctor_responsable"
                         id="doctor_responsable"
                         style="padding-left:48px;">
+
                     <option value="">Seleccione un profesor</option>
 
                     {% for nombre, datos_profesor in profesores.items() %}
@@ -36,6 +36,7 @@
                             {{ nombre }} - {{ datos_profesor.puesto }} - {{ datos_profesor.area }}
                         </option>
                     {% endfor %}
+
                 </select>
             </div>
 
@@ -46,57 +47,107 @@
             </div>
         </div>
 
+        <div class="form-group" style="flex: 0 1 220px; min-width: 180px; margin-bottom: 0;">
+
+            <label for="estadoFiltro" class="form-label">Estado</label>
+
+            <div style="position: relative;">
+
+                <i class="material-symbols-rounded"
+                   style="position:absolute; left:16px; top:50%; transform:translateY(-50%); color:var(--neutral-light);">
+                    checklist
+                </i>
+
+                <select class="form-control"
+                        name="estado"
+                        id="estadoFiltro"
+                        style="padding-left:48px;">
+
+                    <option value="">Todos los estados</option>
+
+                    {% for opcion in estados_validos %}
+                        <option value="{{ opcion }}"
+                            {% if estado == opcion %}selected{% endif %}>
+                            {{ opcion }}
+                        </option>
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+        </div>
+
         <div style="display: flex; flex-direction: column; min-width: 136px;">
+
             <label class="form-label" style="visibility: hidden;">Acción</label>
 
             <button type="submit" class="btn btn-primary" style="padding: 12px 32px;">
                 <i class="material-symbols-rounded">filter_alt</i>
                 Filtrar
             </button>
+
         </div>
+
     </form>
 
     <div id="erroresProfesor" style="display:none;"></div>
 </div>
 
 {% if profesor_buscado and not error %}
+
     <div style="margin: 32px 0 16px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
-        <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--text-main); display:flex; align-items: center; gap: 12px; margin:0;">
+
+        <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--text-main); display:flex; align-items: center; gap: 12px; margin:0; flex-wrap:wrap;">
+
             <div style="width: 40px; height: 40px; background: var(--primary-light); color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
                 <i class="material-symbols-rounded">person</i>
             </div>
 
             Resultados para:
             <span style="color:var(--primary);">"{{ profesor_buscado }}"</span>
+
+            {% if estado %}
+                <span style="font-size:0.875rem; color:var(--text-muted); font-weight:500;">
+                    | Estado: {{ estado }}
+                </span>
+            {% endif %}
+
         </h3>
 
         {% if resultados %}
-            <a href="{{ url_for('imprimir_inventario_docente', doctor_responsable=profesor_buscado) }}"
+            <a href="{{ url_for('imprimir_inventario_docente', doctor_responsable=profesor_buscado, estado=estado) }}"
                class="btn btn-primary"
                style="padding: 10px 18px; text-decoration:none;">
                 <i class="material-symbols-rounded">picture_as_pdf</i>
                 Imprimir inventario de docente
             </a>
         {% endif %}
+
     </div>
 
     {% if resultados %}
+
         <div class="card" style="padding: 0; overflow: hidden;">
+
             <div class="table-wrapper" style="border:none; border-radius: 0; overflow-x: auto;">
+
                 <table style="min-width: {% if modo_edicion %}1450px{% else %}1300px{% endif %};">
+
                     <thead>
                         <tr>
                             <th>Material</th>
                             <th>Marca</th>
                             <th>Nº Serie</th>
-                            <th>Nº Fabricante</th>
+                            <th>Modelo</th>
                             <th>Inventariado</th>
                             <th>Nº Inventario</th>
                             <th>Software</th>
                             <th>Año</th>
-                            <th>Ubicación</th>
+                            <th>{{ titulo_ubicacion }}</th>
                             <th>Estado</th>
                             <th>Archivos</th>
+
                             {% if modo_edicion %}
                                 <th style="text-align: right;">Acciones</th>
                             {% endif %}
@@ -104,10 +155,15 @@
                     </thead>
 
                     <tbody>
+
                         {% for material in resultados %}
+
                         <tr>
+
                             <td>
-                                <div style="font-weight: 700;">{{ material.nombre_material or "Sin nombre" }}</div>
+                                <div style="font-weight: 700;">
+                                    {{ material.nombre_material or "Sin nombre" }}
+                                </div>
 
                                 {% if material.descripcion %}
                                     <div title="{{ material.descripcion }}"
@@ -138,6 +194,7 @@
 
                             <td>
                                 {% if material.estado_prestamo %}
+
                                     <span class="status-badge
                                         {% if material.estado_prestamo == 'Disponible' %}disponible
                                         {% elif material.estado_prestamo == 'En préstamo' %}prestamo
@@ -146,14 +203,18 @@
                                         {% endif %}">
                                         {{ material.estado_prestamo }}
                                     </span>
+
                                 {% else %}
                                     —
                                 {% endif %}
                             </td>
 
                             <td>
+
                                 <div style="display: flex; gap: 8px;">
+
                                     {% if material.fotos|length > 0 %}
+
                                         <button type="button"
                                                 class="btn btn-secondary btn-modal"
                                                 style="padding: 6px 8px; font-size: 0.75rem;"
@@ -161,19 +222,27 @@
                                                 data-titulo="Fotos: {{ material.nombre_material or 'Sin nombre' }}"
                                                 data-archivos='{{ material.fotos|map(attribute="archivo")|list|tojson }}'
                                                 title="Ver fotos">
+
                                             <i class="material-symbols-rounded" style="font-size: 16px;">image</i>
                                             <span>{{ material.fotos|length }}</span>
+
                                         </button>
+
                                     {% else %}
+
                                         <button disabled
                                                 class="btn"
                                                 style="padding: 6px; font-size: 0.75rem; background: var(--bg-color); color: var(--neutral-light); cursor: not-allowed;"
                                                 title="Sin imágenes">
+
                                             <i class="material-symbols-rounded" style="font-size: 16px;">image_not_supported</i>
+
                                         </button>
+
                                     {% endif %}
 
                                     {% if material.pdfs|length > 0 %}
+
                                         <button type="button"
                                                 class="btn btn-secondary btn-modal"
                                                 style="padding: 6px 8px; font-size: 0.75rem;"
@@ -181,22 +250,33 @@
                                                 data-titulo="PDFs: {{ material.nombre_material or 'Sin nombre' }}"
                                                 data-archivos='{{ material.pdfs|map(attribute="archivo")|list|tojson }}'
                                                 title="Ver PDFs">
+
                                             <i class="material-symbols-rounded" style="font-size: 16px;">picture_as_pdf</i>
                                             <span>{{ material.pdfs|length }}</span>
+
                                         </button>
+
                                     {% else %}
+
                                         <button disabled
                                                 class="btn"
                                                 style="padding: 6px; font-size: 0.75rem; background: var(--bg-color); color: var(--neutral-light); cursor: not-allowed;"
                                                 title="Sin PDFs">
+
                                             <i class="material-symbols-rounded" style="font-size: 16px;">picture_as_pdf</i>
+
                                         </button>
+
                                     {% endif %}
+
                                 </div>
+
                             </td>
 
                             {% if modo_edicion %}
+
                                 <td style="text-align: right;">
+
                                     <a href="{{ url_for('editar_material', id=material.id) }}"
                                        class="btn btn-secondary"
                                        style="padding: 6px 12px; font-size: 0.75rem;">
@@ -210,67 +290,150 @@
                                             style="padding: 6px 12px; font-size: 0.75rem;">
                                         Eliminar
                                     </button>
+
                                 </td>
+
                             {% endif %}
+
                         </tr>
+
                         {% endfor %}
+
                     </tbody>
+
                 </table>
+
             </div>
+
         </div>
 
         {% if paginacion and paginacion.pages > 1 %}
-        <div class="pagination-container" style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 24px; padding-bottom: 24px;">
-            {% if paginacion.has_prev %}
-                <a href="{{ url_for('materiales_por_profesor', page=paginacion.prev_num, doctor_responsable=profesor_buscado) }}" class="btn btn-secondary" style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
-                    <i class="material-symbols-rounded" style="font-size: 18px;">chevron_left</i> Anterior
-                </a>
-            {% else %}
-                <button class="btn btn-secondary" disabled style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; opacity: 0.5; cursor: not-allowed;">
-                    <i class="material-symbols-rounded" style="font-size: 18px; color: inherit;">chevron_left</i> Anterior
-                </button>
-            {% endif %}
 
-            <div style="display: flex; gap: 4px;">
-                {% for page_num in paginacion.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
-                    {% if page_num %}
-                        {% if page_num == paginacion.page %}
-                            <span class="btn btn-primary" style="padding: 8px 14px; font-weight: bold; cursor: default;">{{ page_num }}</span>
+            <div class="pagination-container" style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 24px; padding-bottom: 24px;">
+
+                {% if paginacion.has_prev %}
+
+                    <a href="{{ url_for('materiales_por_profesor', page=paginacion.prev_num, doctor_responsable=profesor_buscado, estado=estado) }}"
+                       class="btn btn-secondary"
+                       style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
+
+                        <i class="material-symbols-rounded" style="font-size: 18px;">chevron_left</i>
+                        Anterior
+
+                    </a>
+
+                {% else %}
+
+                    <button class="btn btn-secondary"
+                            disabled
+                            style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; opacity: 0.5; cursor: not-allowed;">
+
+                        <i class="material-symbols-rounded" style="font-size: 18px; color: inherit;">chevron_left</i>
+                        Anterior
+
+                    </button>
+
+                {% endif %}
+
+                <div style="display: flex; gap: 4px;">
+
+                    {% for page_num in paginacion.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+
+                        {% if page_num %}
+
+                            {% if page_num == paginacion.page %}
+
+                                <span class="btn btn-primary"
+                                      style="padding: 8px 14px; font-weight: bold; cursor: default;">
+                                    {{ page_num }}
+                                </span>
+
+                            {% else %}
+
+                                <a href="{{ url_for('materiales_por_profesor', page=page_num, doctor_responsable=profesor_buscado, estado=estado) }}"
+                                   class="btn btn-secondary"
+                                   style="padding: 8px 14px; text-decoration: none;">
+                                    {{ page_num }}
+                                </a>
+
+                            {% endif %}
+
                         {% else %}
-                            <a href="{{ url_for('materiales_por_profesor', page=page_num, doctor_responsable=profesor_buscado) }}" class="btn btn-secondary" style="padding: 8px 14px; text-decoration: none;">{{ page_num }}</a>
+
+                            <span style="padding: 8px; color: var(--text-muted);">
+                                ...
+                            </span>
+
                         {% endif %}
-                    {% else %}
-                        <span style="padding: 8px; color: var(--text-muted);">...</span>
-                    {% endif %}
-                {% endfor %}
+
+                    {% endfor %}
+
+                </div>
+
+                {% if paginacion.has_next %}
+
+                    <a href="{{ url_for('materiales_por_profesor', page=paginacion.next_num, doctor_responsable=profesor_buscado, estado=estado) }}"
+                       class="btn btn-secondary"
+                       style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
+
+                        Siguiente
+                        <i class="material-symbols-rounded" style="font-size: 18px;">chevron_right</i>
+
+                    </a>
+
+                {% else %}
+
+                    <button class="btn btn-secondary"
+                            disabled
+                            style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; opacity: 0.5; cursor: not-allowed;">
+
+                        Siguiente
+                        <i class="material-symbols-rounded" style="font-size: 18px; color: inherit;">chevron_right</i>
+
+                    </button>
+
+                {% endif %}
+
             </div>
 
-            {% if paginacion.has_next %}
-                <a href="{{ url_for('materiales_por_profesor', page=paginacion.next_num, doctor_responsable=profesor_buscado) }}" class="btn btn-secondary" style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; text-decoration: none;">
-                    Siguiente <i class="material-symbols-rounded" style="font-size: 18px;">chevron_right</i>
-                </a>
-            {% else %}
-                <button class="btn btn-secondary" disabled style="padding: 8px 12px; display: flex; align-items: center; gap: 4px; opacity: 0.5; cursor: not-allowed;">
-                    Siguiente <i class="material-symbols-rounded" style="font-size: 18px; color: inherit;">chevron_right</i>
-                </button>
-            {% endif %}
-        </div>
         {% endif %}
+
     {% else %}
+
         <div style="padding: 40px; text-align: center; color: var(--text-muted); background:var(--surface); border: 1px dashed var(--border-color); border-radius: var(--radius-lg);">
-            <i class="material-symbols-rounded" style="font-size: 64px; opacity: 0.3; margin-bottom:16px;">group_off</i>
-            <h3>Sin inventario asignado</h3>
-            <p>No se encontraron materiales asignados a este profesor.</p>
+
+            <i class="material-symbols-rounded" style="font-size: 64px; opacity: 0.3; margin-bottom:16px;">
+                group_off
+            </i>
+
+            {% if estado %}
+
+                <h3>Sin resultados para este estado</h3>
+                <p>No se encontraron materiales con estado "{{ estado }}" asignados a este profesor.</p>
+
+            {% else %}
+
+                <h3>Sin inventario asignado</h3>
+                <p>No se encontraron materiales asignados a este profesor.</p>
+
+            {% endif %}
+
         </div>
+
     {% endif %}
+
 {% endif %}
 
 {% if not profesor_buscado %}
-<div style="display: flex; justify-content: center; align-items: flex-end; margin-top: 5px; flex-grow: 1;">
-    <img src="{{ url_for('static', filename='css/Logo CAOyF.jpg') }}"
-         alt="Ilustración Laboratorio"
-         style="max-width: 350px; width: 100%; height: auto; opacity: 0.35; margin-bottom: 20px;">
-</div>
+
+    <div style="display: flex; justify-content: center; align-items: flex-end; margin-top: 5px; flex-grow: 1;">
+
+        <img src="{{ url_for('static', filename='css/Logo CAOyF.jpg') }}"
+             alt="Ilustración Laboratorio"
+             style="max-width: 350px; width: 100%; height: auto; opacity: 0.35; margin-bottom: 20px;">
+
+    </div>
+
 {% endif %}
 
 {% endblock %}
