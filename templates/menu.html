@@ -4,8 +4,6 @@
 
 {% block content %}
 
-
-
 <h1 class="page-title">Estado del Inventario Global</h1>
 <p class="page-subtitle">Bienvenido al Panel de Gestión de Precisión</p>
 
@@ -169,39 +167,55 @@
 </div>
 
 <div class="dashboard-carousel-column">
-<div class="carousel-wrapper" id="mainCarousel">
-  <div class="carousel-track" id="carouselTrack">
-    {% for imagen in imagenes_carrusel %}
-    <div class="carousel-slide">
-      <img src="{{ url_for('static', filename='uploads/carrusel/' ~ imagen) }}"
-           alt="Imagen {{ loop.index }}" style="object-fit: cover; object-position: center;">
+
+    <div class="carousel-wrapper" id="mainCarousel">
+        <div class="carousel-track" id="carouselTrack">
+
+            {% for imagen in imagenes_carrusel %}
+                <div class="carousel-slide">
+                    <img src="{{ url_for('static', filename='uploads/carrusel/' ~ imagen) }}"
+                         alt="Imagen {{ loop.index }}"
+                         style="object-fit: cover; object-position: center;">
+                </div>
+            {% endfor %}
+
+        </div>
+
+        {% if imagenes_carrusel|length > 1 %}
+
+            <button type="button" class="carousel-btn prev" id="carouselPrev" aria-label="Anterior">&#8249;</button>
+
+            <button type="button" class="carousel-btn next" id="carouselNext" aria-label="Siguiente">&#8250;</button>
+
+            <div class="carousel-dots" id="carouselDots" style="max-width: 90%; flex-wrap: wrap; justify-content: center;">
+
+                {% for imagen in imagenes_carrusel %}
+                    <button type="button"
+                            class="carousel-dot{% if loop.first %} active{% endif %}"
+                            data-index="{{ loop.index0 }}"
+                            aria-label="Ir a imagen {{ loop.index }}">
+                    </button>
+                {% endfor %}
+
+            </div>
+
+        {% endif %}
+
     </div>
-    {% endfor %}
-  </div>
 
-  {% if imagenes_carrusel|length > 1 %}
-  <button type="button" class="carousel-btn prev" id="carouselPrev" aria-label="Anterior">&#8249;</button>
-  <button type="button" class="carousel-btn next" id="carouselNext" aria-label="Siguiente">&#8250;</button>
+    <div style="display:flex; justify-content:flex-end; margin:-8px 0 20px;">
+        <button type="button" class="btn btn-secondary" id="abrirModalCarrusel">
+            <i class="material-symbols-rounded">photo_library</i>
+            Editar imágenes
+        </button>
+    </div>
 
-  <div class="carousel-dots" id="carouselDots" style="max-width: 90%; flex-wrap: wrap; justify-content: center;">
-    {% for imagen in imagenes_carrusel %}
-    <button type="button" class="carousel-dot{% if loop.first %} active{% endif %}"
-            data-index="{{ loop.index0 }}" aria-label="Ir a imagen {{ loop.index }}"></button>
-    {% endfor %}
-  </div>
-  {% endif %}
-</div>
+    <div class="card logo-caoyf-card" style="height: 180px; display: flex; align-items: center; justify-content: center; padding: 24px; margin-bottom: 0;">
+        <img src="{{ url_for('static', filename='css/Logo CAOyF.jpg') }}"
+             alt="Logo CAOyF"
+             style="max-height: 130px; max-width: 100%; object-fit: contain; display: block;">
+    </div>
 
-<div style="display:flex; justify-content:flex-end; margin:-8px 0 20px;">
-    <button type="button" class="btn btn-secondary" id="abrirModalCarrusel">
-        <i class="material-symbols-rounded">photo_library</i>
-        Editar imágenes
-    </button>
-</div>
-
-<div class="card logo-caoyf-card" style="height: 180px; display: flex; align-items: center; justify-content: center; padding: 24px; margin-bottom: 0;">
-  <img src="{{ url_for('static', filename='css/Logo CAOyF.jpg') }}" alt="Logo CAOyF" style="max-height: 130px; max-width: 100%; object-fit: contain; display: block;">
-</div>
 </div>
 </div>
 
@@ -212,6 +226,7 @@
 
     <div style="background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 16px 18px; margin-bottom: 18px; color: var(--text-muted); font-size: 0.875rem; display:flex; gap:10px; align-items:flex-start;">
         <i class="material-symbols-rounded" style="color:var(--primary); font-size: 22px;">info</i>
+
         <div>
             <strong style="color: var(--text-main);">Respaldo completo del sistema.</strong>
             Exporta o importa un paquete ZIP con la base de datos y los archivos cargados.
@@ -220,22 +235,26 @@
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px;">
+
         {% if modo_edicion %}
+
             <button type="button"
-                id="abrirModalExportarRespaldo"
-                style="border:0; padding:0; background:transparent; text-align:left; color:inherit; width:100%;">
-            <div class="card" style="cursor: pointer; transition: transform 0.2s; height: 100%;">
-                <div style="display:flex; align-items:center; gap: 16px;">
-                    <div style="background: #E0F2FE; color: #0369A1; padding: 16px; border-radius: var(--radius-md);">
-                        <i class="material-symbols-rounded" style="font-size: 32px;">download</i>
-                    </div>
-                    <div>
-                        <h3 style="font-size: 1.125rem; font-weight: 700; margin-bottom:4px;">Exportar</h3>
-                        <p style="font-size: 0.875rem; color: var(--text-muted);">Descargar base de datos y archivos</p>
+                    id="abrirModalExportarRespaldo"
+                    style="border:0; padding:0; background:transparent; text-align:left; color:inherit; width:100%;">
+
+                <div class="card" style="cursor: pointer; transition: transform 0.2s; height: 100%;">
+                    <div style="display:flex; align-items:center; gap: 16px;">
+                        <div style="background: #E0F2FE; color: #0369A1; padding: 16px; border-radius: var(--radius-md);">
+                            <i class="material-symbols-rounded" style="font-size: 32px;">download</i>
+                        </div>
+                        <div>
+                            <h3 style="font-size: 1.125rem; font-weight: 700; margin-bottom:4px;">Exportar</h3>
+                            <p style="font-size: 0.875rem; color: var(--text-muted);">Descargar base de datos y archivos</p>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </button>
+
+            </button>
 
             <a href="{{ url_for('importar_respaldo') }}" style="text-decoration:none; color:inherit;">
                 <div class="card" style="cursor: pointer; transition: transform 0.2s; height: 100%;">
@@ -250,7 +269,9 @@
                     </div>
                 </div>
             </a>
+
         {% else %}
+
             <div class="card" title="Activa el modo edición para exportar respaldos" style="cursor: not-allowed; transition: transform 0.2s; height: 100%; opacity: 0.45;">
                 <div style="display:flex; align-items:center; gap: 16px;">
                     <div style="background: var(--bg-color); color: var(--text-muted); padding: 16px; border-radius: var(--radius-md);">
@@ -274,70 +295,220 @@
                     </div>
                 </div>
             </div>
+
         {% endif %}
 
+        <div class="card" style="height: 100%; opacity: 0;"></div>
+        <div class="card" style="height: 100%; opacity: 0;"></div>
 
-        <div class="card" style="height: 100%; opacity: 0;"></div>
-        <div class="card" style="height: 100%; opacity: 0;"></div>
     </div>
 </div>
 
-<div id="modalCarrusel" class="modal" role="dialog" aria-modal="true"
-     aria-labelledby="tituloModalCarrusel" style="display:none;">
-    <div class="modal-contenido" style="max-width:760px; max-height:90vh; overflow-y:auto;">
-        <button type="button" class="cerrar-modal" id="cerrarModalCarrusel"
-                aria-label="Cerrar" style="background:none; border:0;">&times;</button>
+<!-- MODAL DE EDICIÓN DEL CARRUSEL -->
+
+<div id="modalCarrusel"
+     class="modal"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="tituloModalCarrusel"
+     style="display:none;">
+
+    <div class="modal-contenido"
+         style="
+            width: min(760px, 94vw);
+            max-width: 760px;
+            max-height: 90vh;
+            box-sizing: border-box;
+            overflow-y: auto;
+            overflow-x: hidden;
+         ">
+
+        <button type="button"
+                class="cerrar-modal"
+                id="cerrarModalCarrusel"
+                aria-label="Cerrar"
+                style="background:none; border:0;">
+            &times;
+        </button>
+
         <h2 id="tituloModalCarrusel">Editar imágenes del carrusel</h2>
+
         <p style="color:var(--text-muted); font-size:0.875rem; margin-bottom:16px;">
             Conserva o quita las fotografías actuales y agrega nuevas en varios pasos.
             Los cambios se aplican únicamente al guardar.
         </p>
-        <form id="formCarrusel" action="{{ url_for('guardar_carrusel') }}" method="POST" enctype="multipart/form-data">
-            <input type="hidden" name="token_carrusel" value="{{ token_carrusel }}">
-            <input type="hidden" name="version_carrusel" value="{{ version_imagenes_carrusel }}">
 
-            <h3 style="color:var(--primary); font-size:1rem; margin-bottom:12px;">Imágenes actuales</h3>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px;">
+        <form id="formCarrusel"
+              action="{{ url_for('guardar_carrusel') }}"
+              method="POST"
+              enctype="multipart/form-data"
+              style="width:100%; min-width:0;">
+
+            <input type="hidden"
+                   name="token_carrusel"
+                   value="{{ token_carrusel }}">
+
+            <input type="hidden"
+                   name="version_carrusel"
+                   value="{{ version_imagenes_carrusel }}">
+
+            <h3 style="color:var(--primary); font-size:1rem; margin-bottom:12px;">
+                Imágenes actuales
+            </h3>
+
+            <div style="
+                display:grid;
+                grid-template-columns:repeat(auto-fit,minmax(min(180px, 100%),1fr));
+                gap:12px;
+                align-items:start;
+                width:100%;
+                min-width:0;
+            ">
+
                 {% for imagen in imagenes_carrusel %}
-                <div data-tarjeta-carrusel style="border:1px solid var(--border-color); border-radius:var(--radius-md); padding:10px; background:var(--surface); min-width:0;">
-                    <img src="{{ url_for('static', filename='uploads/carrusel/' ~ imagen) }}"
-                         alt="Imagen {{ loop.index }}">
-                    <label style="display:flex; align-items:center; gap:8px; font-size:0.8rem; cursor:pointer; margin-top:8px;">
-                        <input type="checkbox" name="conservar_carrusel" value="{{ imagen }}" checked>
-                        Conservar imagen {{ loop.index }}
-                    </label>
-                </div>
+
+                    <div data-tarjeta-carrusel
+                         style="
+                            border:1px solid var(--border-color);
+                            border-radius:var(--radius-md);
+                            padding:10px;
+                            background:var(--surface);
+                            min-width:0;
+                            box-sizing:border-box;
+                            display:flex;
+                            flex-direction:column;
+                            gap:10px;
+                            overflow:hidden;
+                         ">
+
+                        <div style="
+                            position:relative;
+                            width:100%;
+                            height:140px;
+                            min-height:140px;
+                            max-height:140px;
+                            flex-shrink:0;
+                            background:var(--bg-color);
+                            border-radius:var(--radius-md);
+                            overflow:hidden;
+                         ">
+
+                            <img src="{{ url_for('static', filename='uploads/carrusel/' ~ imagen) }}"
+                                 alt="Imagen {{ loop.index }}"
+                                 style="
+                                    position:absolute;
+                                    inset:0;
+                                    width:100%;
+                                    height:100%;
+                                    max-width:100%;
+                                    max-height:100%;
+                                    object-fit:cover;
+                                    object-position:center;
+                                    display:block;
+                                 ">
+
+                        </div>
+
+                        <label style="
+                            display:flex;
+                            align-items:center;
+                            gap:8px;
+                            font-size:0.8rem;
+                            cursor:pointer;
+                            line-height:1.25;
+                            min-width:0;
+                        ">
+
+                            <input type="checkbox"
+                                   name="conservar_carrusel"
+                                   value="{{ imagen }}"
+                                   checked
+                                   style="flex-shrink:0;">
+
+                            <span style="overflow-wrap:anywhere;">
+                                Conservar imagen {{ loop.index }}
+                            </span>
+
+                        </label>
+
+                    </div>
+
                 {% endfor %}
+
             </div>
 
-            <div class="form-group" style="margin-top:24px;">
-                <label for="fotosCarrusel" class="form-label">Agregar fotos</label>
-                <input type="file" class="form-control" id="fotosCarrusel" name="fotos_carrusel"
-                       accept="image/jpeg,image/png,image/gif,image/webp" multiple
+            <div class="form-group" style="margin-top:24px; min-width:0;">
+
+                <label for="fotosCarrusel" class="form-label">
+                    Agregar fotos
+                </label>
+
+                <input type="file"
+                       class="form-control"
+                       id="fotosCarrusel"
+                       name="fotos_carrusel"
+                       accept="image/jpeg,image/png,image/gif,image/webp"
+                       multiple
                        data-max-archivos="{{ max_imagenes_carrusel }}"
                        data-actuales="{{ imagenes_carrusel|length }}"
-                       data-preview="previewFotosCarrusel" data-tipo="foto" data-etiqueta-plural="fotos">
+                       data-preview="previewFotosCarrusel"
+                       data-tipo="foto"
+                       data-etiqueta-plural="fotos"
+                       style="max-width:100%;">
+
                 <p style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">
                     JPG, PNG, GIF o WEBP. Hasta 10 MB por imagen y {{ max_imagenes_carrusel }} imágenes en total.
                 </p>
-                <div id="previewFotosCarrusel" style="margin-top:10px;"></div>
+
+                <div id="previewFotosCarrusel"
+                     style="margin-top:10px; max-width:100%; min-width:0;">
+                </div>
+
             </div>
+
             <div id="errorCarrusel" class="campo-error" role="alert"></div>
-            <div style="display:flex; justify-content:flex-end; flex-wrap:wrap; gap:12px; margin-top:24px; border-top:1px solid var(--border-color); padding-top:16px;">
-                <button type="button" class="btn btn-secondary" id="cancelarModalCarrusel">Cancelar</button>
-                <button type="submit" class="btn btn-primary" id="guardarModalCarrusel">
-                    <i class="material-symbols-rounded">save</i> Guardar cambios
+
+            <div style="
+                display:flex;
+                justify-content:flex-end;
+                flex-wrap:wrap;
+                gap:12px;
+                margin-top:24px;
+                border-top:1px solid var(--border-color);
+                padding-top:16px;
+            ">
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        id="cancelarModalCarrusel">
+                    Cancelar
                 </button>
+
+                <button type="submit"
+                        class="btn btn-primary"
+                        id="guardarModalCarrusel">
+                    <i class="material-symbols-rounded">save</i>
+                    Guardar cambios
+                </button>
+
             </div>
+
         </form>
+
     </div>
+
 </div>
 
+<!-- MODAL DE EXPORTACIÓN DE RESPALDOS -->
+
 {% if modo_edicion %}
+
 <div id="modalExportarRespaldo"
      class="modal"
      style="display:none;">
+
     <div class="modal-contenido">
+
         <span class="cerrar-modal" id="cerrarModalExportarRespaldo">&times;</span>
 
         <h2>Exportar respaldo</h2>
@@ -352,19 +523,25 @@
         </div>
 
         <div style="display:flex; justify-content:flex-end; gap:12px; margin-top:24px;">
-            <button type="button" id="cancelarModalExportarRespaldo" class="btn btn-secondary">
+
+            <button type="button"
+                    id="cancelarModalExportarRespaldo"
+                    class="btn btn-secondary">
                 Cancelar
             </button>
 
             <a href="{{ url_for('exportar_respaldo') }}"
-                id="confirmarExportarRespaldo"
-                class="btn btn-primary"
-                style="text-decoration:none;">
-                    <i class="material-symbols-rounded">download</i>
-                    Generar respaldo
+               id="confirmarExportarRespaldo"
+               class="btn btn-primary"
+               style="text-decoration:none;">
+                <i class="material-symbols-rounded">download</i>
+                Generar respaldo
             </a>
+
         </div>
+
     </div>
+
 </div>
 
 <script>
@@ -408,9 +585,8 @@
         });
     });
 </script>
+
 {% endif %}
-
-
 
 <script src="{{ url_for('static', filename='js/carrusel.js') }}"></script>
 
